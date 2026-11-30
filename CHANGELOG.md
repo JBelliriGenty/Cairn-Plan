@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.41.1 (2026-11-30)
+
+- « Previous » / « Next » stay in the column of the ticket: they step through
+  the tickets shown in its state, in the order shown (list or board). A
+  ticket opened by its address steps through the tickets of its project in
+  its state. Approving a proposal opens the next proposal, not a ticket to do.
+
 ## 0.41.0 (2026-11-30)
 
 - Ticket page: « ← Previous » and « Next → » with the position (« 3 / 12 »)

@@ -358,6 +358,15 @@ async function project(key) {
   const prio = k => k.priority !== "none" && el("span", { class: "pill prio-" + k.priority }, t(PRIORITY[k.priority]));
   const agent = k => k.agent && el("span", { class: "pill agent" }, k.agent);
   const tickets = el("div", {}), count = el("span", { class: "label" });
+  // An opened ticket steps through the tickets shown in its state (its board
+  // column), in the order shown: Previous / Next never leave the column.
+  let order = [];
+  tickets.onclick = ev => {
+    const a = ev.target.closest && ev.target.closest('a[href^="#/t/"]');
+    const k = a && p.tickets.find(x => "#/t/" + x.id === a.getAttribute("href"));
+    if (k) trail(order.filter(x => x.state === k.state).map(x => x.id), p.name + " · " + t(STATE[k.state] || k.state), [k.state]);
+  };
+  tickets.onauxclick = tickets.onclick;   // middle click, new tab
 
   // A column that no ticket shown fills is left out, like the milestone.
   const table = shown => {
@@ -420,9 +429,7 @@ async function project(key) {
       && (FILTERS.milestone === "*" || k.milestone === FILTERS.milestone));
     const shown = VIEW === "board" ? found
       : found.filter(k => FILTER === "all" || (FILTER === "open" ? k.state !== "done" && k.state !== "cancelled" : k.state === FILTER));
-    // a ticket page steps through what is shown, in the order shown (the board column by column)
-    if (VIEW === "board") trail(BOARD.concat("cancelled").flatMap(s => found.filter(k => k.state === s)).map(k => k.id), p.name, null);
-    else trail(shown.map(k => k.id), p.name, FILTER === "all" ? null : FILTER === "open" ? OPEN : [FILTER]);
+    order = VIEW === "board" ? found : shown;
     stateFilter.hidden = VIEW === "board";
     hint.hidden = VIEW !== "board" || !canEdit;
     count.textContent = tp(shown.length, "{n} ticket", "{n} tickets");
@@ -645,12 +652,12 @@ function trail(ids, label, states) {
   keepTrail();
 }
 // The list of this ticket: the one it was opened from, else (an address, a
-// notice) the open tickets of its project as the project page shows them.
+// notice) the tickets of its project in the same state (its board column).
 function trailOf(id, p) {
   if (TRAIL && Array.isArray(TRAIL.ids) && TRAIL.ids.includes(id)) return TRAIL;
-  const open = p.tickets.filter(k => OPEN.includes(k.state));
-  const ks = open.some(k => k.id === id) ? open : p.tickets;
-  return { ids: ks.map(k => k.id), from: "#/p/" + p.key, label: p.name, states: ks === open ? OPEN : null };
+  const s = (p.tickets.find(k => k.id === id) || {}).state;
+  return { ids: p.tickets.filter(k => k.state === s).map(k => k.id), from: "#/p/" + p.key,
+    label: p.name + " · " + t(STATE[s] || s), states: [s] };
 }
 // What ← → (or k j) do on a ticket page; null elsewhere.
 let NAV = null;
@@ -714,12 +721,15 @@ async function ticket(id) {
     step(at + 1, "Next →", "→ j"));
   // Approved, cancelled or answered: on to the next ticket of the same list.
   // It leaves the list when the list does not show its new state.
-  const onward = state => {
-    const next = tr.ids[at + 1];
-    if (tr.states && !tr.states.includes(state)) {
+  const leave = state => {
+    if (state && tr.states && !tr.states.includes(state) && tr.ids[at] === id) {
       tr.ids.splice(at, 1);
       if (tr === TRAIL) keepTrail();
     }
+  };
+  const onward = state => {
+    const next = tr.ids[at + 1];
+    leave(state);
     if (next) location.hash = "#/t/" + next;
     else { toast(t("End of the list")); location.hash = tr.from; }
   };
@@ -729,6 +739,7 @@ async function ticket(id) {
     await api(path, body);
     f.description.sent();
     if (next) return onward(body.state);
+    leave(body.state);   // a state picked in the list: the ticket leaves its column
     await ticket(id);
     toast(t("Saved"));
   };

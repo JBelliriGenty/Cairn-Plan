@@ -119,9 +119,9 @@ try:
         ("#/n", ["Notifications", "Mark all as read", "Draw the plan", "earlier notices"]),
         ("#/p/DEMO", ["Draw the plan", "Paint the fence", "Create and approve"]),
         ("#/t/DEMO-1", ["bob asks you", "Which colour for the roof?", "<svg", "Send the answer", "Edit the description", "Wake up"]),
-        # opened by its address: the open tickets of its project, newest first
-        ("#/t/DEMO-2", ["bob asks you", "I need it.", "Done, close it", "2 / 3 · ", "Previous", "Next"]),
-        ("#/t/DEMO-3", ["1 / 3 · ", "Cancel the ticket", "the next ticket of the list opens"]),
+        # opened by its address: the tickets of its project in its state (its column), newest first
+        ("#/t/DEMO-2", ["bob asks you", "I need it.", "Done, close it", "1 / 2 · ", "Demo project · Waiting", "Previous", "Next"]),
+        ("#/t/DEMO-3", ["1 / 1 · ", "Demo project · Proposed", "Cancel the ticket", "the next ticket of the list opens"]),
         ("#/m", ["Waiting for your answer", "Give the key of the shed", "Draw the plan"]),
         ("#/p/DEMO/time", ["Time", "1"]),
         ("#/p/DEMO/members", ["Members of Demo project", "bob", "Export", "Connect your Claude", "https://plan.example.org/mcp", "plan-mcp"]),
