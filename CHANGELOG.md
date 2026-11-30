@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.0 (2026-11-30)
+
+- Every answer carries `X-Plan-Version`. When it changes (a deployment), an
+  open page reloads itself on its next move (a link, Previous / Next, the
+  ticket opened after Approve): nobody keeps running an old script in a tab
+  opened before the update. Drafts and the list being followed are kept.
+
 ## 0.41.1 (2026-11-30)
 
 - « Previous » / « Next » stay in the column of the ticket: they step through

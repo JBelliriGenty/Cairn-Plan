@@ -812,6 +812,8 @@ fn respond_cached(r: Request, code: u16, body: String, ctype: &str, cache: &str)
             .with_status_code(code)
             .with_header(h("Content-Type", &format!("{ctype}; charset=utf-8")))
             .with_header(h("Cache-Control", cache))
+            // the page reloads itself on its next move when this changes (a deployment)
+            .with_header(h("X-Plan-Version", env!("CARGO_PKG_VERSION")))
             .with_header(h("X-Content-Type-Options", "nosniff"))
             .with_header(h("Referrer-Policy", "no-referrer"))
             .with_header(h("Content-Security-Policy", csp(ctype))),

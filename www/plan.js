@@ -142,10 +142,15 @@ function draft(box, key) {
   return el("small", { class: "draft" }, t("Draft restored"));
 }
 
+// The version of the server that sent this script (the first answer), and
+// whether the server has been deployed since: the next move reloads the page.
+let BUILT = null, OUTDATED = false;
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? { redirect: "manual" } : {
     redirect: "manual", method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
+  const v = r.headers.get("X-Plan-Version");
+  if (v) { BUILT = BUILT || v; if (v !== BUILT) OUTDATED = true; }
   if (!signedIn(r)) throw new Error(t(ENDED));
   const j = await r.json().catch(() => ({ error: "request failed" }));
   if (!r.ok) throw new Error(t(j.error || "request failed"));
@@ -1596,7 +1601,13 @@ function frame() {
   if (ME.doc) $("#doc").href = ME.doc;
 }
 
-addEventListener("hashchange", route);
+// A move to another page loads a newly deployed version (seen in any answer,
+// even one of this move): drafts and the trail are kept in the browser.
+addEventListener("hashchange", async () => {
+  if (OUTDATED) return location.reload();
+  await route();
+  if (OUTDATED) location.reload();
+});
 addEventListener("DOMContentLoaded", act(async () => {
   ME = await api("api/me");
   ME.photos ||= {};
