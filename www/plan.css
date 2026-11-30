@@ -48,12 +48,17 @@ a:hover { text-decoration: underline; }
 .gear:hover { background: var(--track); color: var(--fg); text-decoration: none; }
 .gear[aria-current="page"] { background: color-mix(in srgb, var(--accent) 14%, var(--bg)); color: var(--accent); font-weight: 600; }
 .gear[hidden] { display: none; }
+.doc::before { content: "📖"; }
 .me { display: flex; align-items: center; gap: 8px; padding: 6px 8px; margin-left: -8px; border-radius: 8px; color: var(--muted); }
 .me:hover { background: var(--track); color: var(--fg); text-decoration: none; }
 .me[aria-current="page"] { background: color-mix(in srgb, var(--accent) 14%, var(--bg)); color: var(--accent); font-weight: 600; }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 8px; color: var(--muted); }
 main { padding: 24px 24px 40px; min-width: 0; background: var(--panel); margin: 8px 8px 8px 0;
   border: 1px solid var(--line); border-radius: var(--radius-sheet); min-height: calc(100vh - 16px); }
+/* Previous / Next on a ticket page: the list it was opened from */
+.trail { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.button.off { opacity: .4; cursor: default; }
+.button.off:hover { background: var(--panel); }
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 h1 { margin: 0; font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 h2 { font-size: 16px; font-weight: 600; margin: 24px 0 10px; }

@@ -72,6 +72,20 @@ darkScheme.addEventListener("change", () => {
 // A description or a comment: fenced blocks (```) are shown as they are, each
 // with a button that copies it (a command to paste); the rest is linked() text.
 // A ```mermaid block is drawn as a diagram; its button copies the source.
+// Copy button: the clipboard, or, if refused (permission, embedded view),
+// the text selected for Ctrl+C.
+function copyButton(text, node) {
+  return el("button", { type: "button", onclick: act(async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(t("Copied"));
+    } catch (e) {
+      getSelection().selectAllChildren(node);
+      toast(t("Selected: copy it with Ctrl+C."));
+    }
+  }) }, t("Copy"));
+}
+
 function rich(text) {
   const out = [];
   const plain = s => { s = s.replace(/^\n+|\n+$/g, ""); if (s) out.push(el("p", { class: "body" }, linked(s))); };
@@ -86,15 +100,7 @@ function rich(text) {
       shown.append(el("pre", {}, code));   // shown until the drawing is ready
       drawDiagram(shown, code);
     }
-    out.push(el("div", { class: "code" }, shown, el("button", { type: "button", onclick: act(async () => {
-      try {
-        await navigator.clipboard.writeText(code);
-        toast(t("Copied"));
-      } catch (e) {   // clipboard refused (permission, embedded view): selected, for Ctrl+C
-        getSelection().selectAllChildren(shown);
-        toast(t("Selected: copy it with Ctrl+C."));
-      }
-    }) }, t("Copy"))));
+    out.push(el("div", { class: "code" }, shown, copyButton(code, shown)));
     last = m.index + m[0].length;
   }
   plain(text.slice(last));
@@ -414,6 +420,9 @@ async function project(key) {
       && (FILTERS.milestone === "*" || k.milestone === FILTERS.milestone));
     const shown = VIEW === "board" ? found
       : found.filter(k => FILTER === "all" || (FILTER === "open" ? k.state !== "done" && k.state !== "cancelled" : k.state === FILTER));
+    // a ticket page steps through what is shown, in the order shown (the board column by column)
+    if (VIEW === "board") trail(BOARD.concat("cancelled").flatMap(s => found.filter(k => k.state === s)).map(k => k.id), p.name, null);
+    else trail(shown.map(k => k.id), p.name, FILTER === "all" ? null : FILTER === "open" ? OPEN : [FILTER]);
     stateFilter.hidden = VIEW === "board";
     hint.hidden = VIEW !== "board" || !canEdit;
     count.textContent = tp(shown.length, "{n} ticket", "{n} tickets");
@@ -453,6 +462,23 @@ async function project(key) {
   draw();
 }
 
+// What a member types in claude.ai to add Plan as a connector. The secret
+// never comes to the page: an administrator gives it.
+function connectorCard() {
+  const c = ME.connector;
+  if (!c) return null;
+  const line = (label, value) => {
+    const code = el("code", {}, value);
+    return el("div", { class: "row" }, el("strong", {}, t(label)), code, copyButton(value, code));
+  };
+  return el("div", { class: "card form" },
+    el("h2", {}, t("Connect your Claude")),
+    el("p", { class: "meta" }, t("In claude.ai: Settings, Connectors, Add a custom connector. Your Claude then sees your projects, at most as a contributor.")),
+    line("Address", c.url),
+    line("OAuth client ID", c.client_id),
+    el("small", {}, t("The address ends with /mcp. Ask an administrator for the client secret, then sign in.")));
+}
+
 async function members(key) {
   const p = await api("api/projects/" + encodeURIComponent(key));
   const owner = isOwner(p.role);
@@ -482,6 +508,7 @@ async function members(key) {
           ? select(["reader", "contributor", "owner"], m.role, v => t(ROLE[v]), { onchange: ev => set(m.login, ev.target.value)() })
           : t(ROLE[m.role])),
         el("td", { class: "actions" }, owner && el("button", { type: "button", onclick: set(m.login, null) }, t("Remove")))))))),
+    connectorCard(),
     owner && el("form", { class: "card form", onsubmit: act(async () => {
       await api("api/projects/" + encodeURIComponent(key) + "/members", { login: login.value, role: role.value });
       await members(key);
@@ -527,6 +554,7 @@ async function mine() {
         && el("span", { class: "excerpt clamp" }, t("{author}: {text}", { author: k.last.author, text: k.last.body }))),
     pill(k.state));
   const asked = ks.filter(k => k.state === "waiting"), rest = ks.filter(k => k.state !== "waiting");
+  trail(asked.concat(rest).map(k => k.id), "For me", OPEN);
   show(
     el("div", { class: "top" }, el("div", {}, el("h1", {}, t("For me")),
       el("p", { class: "meta" }, t("What waits on you, in every space: the tickets assigned to you and the questions on tickets you approved.")))),
@@ -580,7 +608,8 @@ async function search() {
     let ks;
     try { ks = await api("api/search?q=" + encodeURIComponent(QUERY.trim())); }
     catch (e) { return found.replaceChildren(el("p", { class: "note" }, e.message)); }
-    if (mine !== last) return;   // a later search is on its way
+    if (mine !== last || !location.hash.startsWith("#/q")) return;   // a later search is on its way, or the page was left
+    trail(ks.map(k => k.id), "Search", null);
     found.replaceChildren(...[
       el("div", { class: "card" }, ks.length ? el("ul", { class: "list notices" }, ks.map(k => el("li", {},
         el("a", { href: "#/t/" + k.id },
@@ -600,6 +629,38 @@ async function search() {
   await run();
   box.focus();
 }
+
+/* ---------- the list a ticket is opened from ---------- */
+
+// The tickets of the list last drawn (a project as list or board, « For me »,
+// search), in the order shown: a ticket page steps through them with
+// Previous / Next. Kept for the tab: a reload keeps it. "states" are the
+// states the list shows (null: any): a ticket moved out of them leaves it.
+const OPEN = ["backlog", "todo", "in_progress", "waiting"];
+let TRAIL = null;
+try { TRAIL = JSON.parse(sessionStorage.getItem("cairn-plan-trail")); } catch (e) { /* storage blocked */ }
+const keepTrail = () => { try { sessionStorage.setItem("cairn-plan-trail", JSON.stringify(TRAIL)); } catch (e) { /* storage blocked */ } };
+function trail(ids, label, states) {
+  TRAIL = { ids, from: location.hash, label, states };
+  keepTrail();
+}
+// The list of this ticket: the one it was opened from, else (an address, a
+// notice) the open tickets of its project as the project page shows them.
+function trailOf(id, p) {
+  if (TRAIL && Array.isArray(TRAIL.ids) && TRAIL.ids.includes(id)) return TRAIL;
+  const open = p.tickets.filter(k => OPEN.includes(k.state));
+  const ks = open.some(k => k.id === id) ? open : p.tickets;
+  return { ids: ks.map(k => k.id), from: "#/p/" + p.key, label: p.name, states: ks === open ? OPEN : null };
+}
+// What ← → (or k j) do on a ticket page; null elsewhere.
+let NAV = null;
+addEventListener("keydown", ev => {
+  if (!NAV || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.isComposing || ev.repeat) return;
+  // never while typing, nor in a framing dialog
+  if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable], dialog")) return;
+  const go = { ArrowLeft: NAV.prev, k: NAV.prev, ArrowRight: NAV.next, j: NAV.next }[ev.key];
+  if (go) { ev.preventDefault(); go(); }
+});
 
 /* ---------- ticket ---------- */
 
@@ -641,11 +702,33 @@ async function ticket(id) {
     agent: el("input", { value: tk.agent, maxLength: 20, pattern: "[a-z0-9._\\-]*", autocapitalize: "none", disabled: frozen }),
   };
   f.milestone.setAttribute("list", "milestones");   // "list" is read-only as a property
-  const save = async extra => {
+  const tr = trailOf(id, p), at = tr.ids.indexOf(id);
+  const to = n => tr.ids[n] && (location.hash = "#/t/" + tr.ids[n]);
+  NAV = { prev: () => to(at - 1), next: () => to(at + 1) };
+  const step = (n, label, keys) => tr.ids[n]
+    ? el("a", { class: "button", href: "#/t/" + tr.ids[n], title: t("{id} (key {keys})", { id: tr.ids[n], keys }) }, t(label))
+    : el("span", { class: "button off", "aria-disabled": "true" }, t(label));
+  const trailBar = el("nav", { class: "trail", "aria-label": t("Tickets of the list") },
+    step(at - 1, "← Previous", "← k"),
+    el("span", { class: "label" }, (at + 1) + " / " + tr.ids.length + " · ", el("a", { href: tr.from }, t(tr.label))),
+    step(at + 1, "Next →", "→ j"));
+  // Approved, cancelled or answered: on to the next ticket of the same list.
+  // It leaves the list when the list does not show its new state.
+  const onward = state => {
+    const next = tr.ids[at + 1];
+    if (tr.states && !tr.states.includes(state)) {
+      tr.ids.splice(at, 1);
+      if (tr === TRAIL) keepTrail();
+    }
+    if (next) location.hash = "#/t/" + next;
+    else { toast(t("End of the list")); location.hash = tr.from; }
+  };
+  const save = async (extra, next) => {
     const body = { ...extra };
     for (const [k, c] of Object.entries(f)) if (c.value.trim() !== tk[k] && !(k in body)) body[k] = c.value;
     await api(path, body);
     f.description.sent();
+    if (next) return onward(body.state);
     await ticket(id);
     toast(t("Saved"));
   };
@@ -685,10 +768,11 @@ async function ticket(id) {
   const reply = state => act(async () => {
     if (answer.value.trim() || !state) await api(path + "/comments", { body: answer.value });   // empty and alone: refused
     answer.sent(); answer.value = "";   // sent: a later refusal must not send it twice
-    if (state) await api(path, { state });
+    if (state) { await api(path, { state }); return onward(state); }
     await route();   // the ticket and the count of the menu
   });
   show(
+    trailBar,
     el("div", { class: "top" },
       el("div", {}, el("h1", {}, id + " ", pill(tk.state), " ", progress(tk)),
         el("p", { class: "meta" }, t("Created by {author} on {date}", { author: tk.author, date: stamp(tk.created) }),
@@ -731,7 +815,9 @@ async function ticket(id) {
       el("datalist", { id: "milestones" }, [...new Set(p.tickets.map(k => k.milestone).filter(Boolean))].sort().map(s => el("option", { value: s }))),
       canEdit && el("div", { class: "row" },
         el("button", { class: "primary" }, t("Save")),
-        owner && tk.state === "backlog" && el("button", { type: "button", class: "approve", onclick: act(() => save({ state: "todo" })) }, t("Approve")))),
+        owner && tk.state === "backlog" && el("button", { type: "button", class: "approve", onclick: act(() => save({ state: "todo" }, true)) }, t("Approve")),
+        owner && tk.state === "backlog" && el("button", { type: "button", onclick: act(() => save({ state: "cancelled" }, true)) }, t("Cancel the ticket"))),
+      owner && tk.state === "backlog" && el("small", {}, t("Approve or cancel: the next ticket of the list opens."))),
     tk.children.length > 0 && el("h2", {}, t("Sub-tickets"), " ", progress(tk)),
     tk.children.length > 0 && el("div", { class: "card" }, el("ul", { class: "list" }, tk.children.map(k => el("li", {},
       el("a", { href: "#/t/" + k.id }, el("strong", {}, k.id + " · " + k.title)),
@@ -1462,6 +1548,9 @@ async function agentsPage() {
 async function route() {
   const h = location.hash.replace(/^#\/?/, "").split("/");
   LIVE = null;
+  NAV = null;
+  // a ticket reached from any other page (notices, home) follows its project; a list page sets its own
+  if (h[0] !== "t") { TRAIL = null; keepTrail(); }
   try {
     if (h[0] === "p" && h[2] === "members") await members(h[1]);
     else if (h[0] === "p" && h[2] === "time") await timePage("project", h[1]);
@@ -1491,6 +1580,9 @@ function frame() {
   $("#lang").textContent = t("Language: {name}", { name: LANGS[LANG].name });
   $("#settings").textContent = t("Settings");
   $("#settings").hidden = !ME.admin;
+  $("#doc").textContent = t("Documentation");
+  $("#doc").hidden = !ME.doc;
+  if (ME.doc) $("#doc").href = ME.doc;
 }
 
 addEventListener("hashchange", route);

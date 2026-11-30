@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import tempfile
+import time
 
 import agent
 
@@ -82,7 +83,26 @@ real_mcp, agent.mcp = agent.mcp, fake_mcp
 agent.sweep({"repos": {"SHOP": {}}})
 agent.mcp = real_mcp
 queued = [agent.JOBS.get_nowait() for _ in range(agent.JOBS.qsize())]
-assert queued == [{"event": "ticket.approved", "ticket": "SHOP-3"}, {"event": "ticket.answered", "ticket": "SHOP-7"}], queued
+# open work first: the answered ticket goes before the approved one (2026-11-28)
+assert queued == [{"event": "ticket.answered", "ticket": "SHOP-7"}, {"event": "ticket.approved", "ticket": "SHOP-3"}], queued
+
+# a rework sent back by the merge bot goes before a new approved ticket, even of an earlier project (2026-11-28)
+def rework_mcp(conf, tool, **args):
+    if tool == "list_tickets":
+        if args.get("state") == "done":
+            return {"tickets": [{"id": "SHOP-82", "updated": time.time()}] if args["project"] == "SHOP" else []}
+        return {"tickets": [{"id": args["project"] + "-1", "assignee": ""}] if not args.get("state") else []}
+    return {"state": "done", "comments": [{"author": "pw", "body": "x", "at": 5}]}
+
+
+_rwc = {"repos": {"BLOG": {}, "SHOP": {}}, "rework_from": "pw", "budgets": {}, "daily_usd": 20.0, "work": tempfile.mkdtemp()}
+real_rw, agent.rework_of = agent.rework_of, lambda conf, full: {"at": 5}
+agent.mcp = rework_mcp
+agent.sweep(_rwc)
+agent.mcp, agent.rework_of = real_mcp, real_rw
+queued = [agent.JOBS.get_nowait() for _ in range(agent.JOBS.qsize())]
+assert queued == [{"event": "ticket.rework", "ticket": "SHOP-82"}, {"event": "ticket.approved", "ticket": "BLOG-1"},
+                  {"event": "ticket.approved", "ticket": "SHOP-1"}], queued
 agent.sweep({"repos": {"SHOP": {}}, "mcp_url": "http://127.0.0.1:9/mcp", "mcp_key": "k"})  # Cairn Plan down: logged, no crash
 assert agent.JOBS.empty()
 
@@ -397,6 +417,10 @@ assert agent.own_prs({"id": "SHOP-81", "links": [{"url": "https://g/b/pulls/84",
 assert agent.waited_in("Quand SHOP-85 est fusionné.", "SHOP-94", "SHOP-85") == []  # its own parent: never waited for
 assert agent.waited_in("Quand l'utilisateur clique, voir SHOP-12.", "SHOP-94", "SHOP-85") == []  # no merge: a mention
 assert agent.waited_in("Quand SHOP-12 est fusionné, pars de main.", "SHOP-94", "SHOP-85") == ["SHOP-12"]
+# SHOP-148: « refais-le d'après la description de SHOP-75 » held the part that brings SHOP-75's code
+assert agent.waited_in("after SHOP-147\nSinon, refais-le d'après la description de SHOP-75.", "SHOP-148", "SHOP-146") == ["SHOP-147"]
+assert agent.waited_in("Refais-le d’après SHOP-75.", "SHOP-148", "SHOP-146") == []
+assert agent.waited_in("Pars de main après SHOP-75.", "SHOP-148", "SHOP-146") == ["SHOP-75"]
 pulls["SHOP-60"] = {"state": "in_progress", "children": [{"id": "SHOP-61"}], "links": []}
 assert agent.unmerged_named({"id": "SHOP-94", "description": "Après SHOP-60."}, fam85, pulls.get) == []  # an epic: never waited for
 assert agent.unmerged_named({"id": "SHOP-94", "description": "Après SHOP-61."}, fam85, lambda i: None) == []  # nothing read
@@ -600,6 +624,11 @@ agent.mcp = lambda conf, tool, key=None, **args: _back
 agent.work(dict(_rc, repos={"SHOP": {"repo": "x"}}, teams={}), {"event": "ticket.rework", "ticket": "SHOP-30"}, {})
 agent.mcp = real_mcp
 assert "SHOP-30:rework:7" not in agent.woken_file(_rc)
+# a restart empties the queue: the marks of queued requests go, the count of failed tries stays
+agent.woken_file(_rc, lambda w: w.update({"SHOP-82:rework:9": 1, "SHOP-82:rework:9:failed": 2, "SHOP-7:retry": 1}))
+agent.forget_queued(_rc)
+_w = agent.woken_file(_rc)
+assert "SHOP-82:rework:9" not in _w and _w["SHOP-82:rework:9:failed"] == 2 and _w["SHOP-7:retry"] == 1, _w
 # a lead whose request needs no sub-ticket says so on its last line: the ticket is closed, not failed
 assert agent.nothing_to_build("Déjà fait : PR 514.\n\nNOTHING TO BUILD\n")
 assert not agent.nothing_to_build("NOTHING TO BUILD\nmais il reste SHOP-3") and not agent.nothing_to_build("") \

@@ -34,11 +34,12 @@ const MERMAID: &str = include_str!("../www/mermaid-11.12.0.min.js");
 const MERMAID_PATH: &str = "mermaid-11.12.0.min.js";
 
 /// Every key read from the configuration file (checked against the docs by a test).
-const KEYS: [&str; 24] = [
+const KEYS: [&str; 26] = [
     "listen", "trusted_proxies", "require_groups", "admin_groups", "db", "lang", "mcp_keys_file", "mcp_login", "mcp_accounts",
     "webhook_secrets_file",
     "public_url", "smtp_host", "smtp_port", "smtp_credentials_file", "mail_from", "ntfy_url", "ntfy_token_file", "ntfy_topics",
     "agent_hook_url", "agent_hook_secret_file", "oidc_issuer", "oidc_client_id", "team", "search_origins",
+    "doc_url", "doc_groups",
 ];
 
 struct Config {
@@ -47,6 +48,10 @@ struct Config {
     /// Pages of other sites (scheme://host) that may read /api/search with the
     /// session of the person: Cairn Doc shows the tickets of a doc (docs/configuration.md).
     search_origins: Vec<String>,
+    /// Address of a documentation site (Cairn Doc), linked from the menu for
+    /// people in doc_groups (all when empty). Empty: no link.
+    doc_url: String,
+    doc_groups: Vec<String>,
     require_groups: Vec<String>,
     admin_groups: Vec<String>,
     db: String,
@@ -115,6 +120,8 @@ impl Config {
             listen: s("listen", "127.0.0.1:9094"),
             trusted_proxies: strings(&v, "trusted_proxies"),
             search_origins: strings(&v, "search_origins"),
+            doc_url: s("doc_url", ""),
+            doc_groups: strings(&v, "doc_groups"),
             require_groups: strings(&v, "require_groups"),
             admin_groups: strings(&v, "admin_groups"),
             db: s("db", "/var/lib/cairn-plan/plan.db"),
@@ -159,6 +166,7 @@ impl Config {
         assert!(store::valid_login(&cfg.mcp_login), "mcp_login is not a valid login");
         assert!(cfg.mcp_accounts.values().all(|l| store::valid_login(l)), "mcp_accounts holds an invalid login");
         assert!(!cfg.trusted_proxies.is_empty(), "trusted_proxies is empty: nobody could sign in");
+        assert!(cfg.doc_url.is_empty() || store::valid_url(&cfg.doc_url), "doc_url: one http(s) address");
         if let Some((_, client)) = &cfg.oidc {
             assert!(!client.is_empty(), "oidc_issuer is set without oidc_client_id");
             assert!(!cfg.outside.public_url.is_empty(), "oidc_issuer is set without public_url");
@@ -238,6 +246,23 @@ fn ct_eq(a: &str, b: &str) -> bool {
 /// Address of the metadata that tells an MCP client where to sign in (RFC 9728).
 fn resource_metadata_url(cfg: &Config) -> String {
     format!("{}/.well-known/oauth-protected-resource/mcp", cfg.outside.public_url)
+}
+
+/// The documentation link of the menu for this request: doc_url, if the person
+/// is in one of doc_groups (or doc_groups is empty), else nothing.
+fn doc_link(cfg: &Config, groups: &str) -> String {
+    let in_any = cfg.doc_groups.is_empty() || groups.split(',').any(|g| cfg.doc_groups.iter().any(|w| w == g.trim()));
+    if in_any { cfg.doc_url.clone() } else { String::new() }
+}
+
+/// What a member types in their Claude to add Plan as a connector: the /mcp
+/// address and the client ID. Never the client secret: an administrator
+/// gives it. Null without an OpenID provider (keys only).
+fn connector(cfg: &Config) -> Value {
+    match &cfg.oidc {
+        Some((_, client)) => json!({"url": format!("{}/mcp", cfg.outside.public_url), "client_id": client}),
+        None => Value::Null,
+    }
 }
 
 /// Protected resource metadata (RFC 9728): /mcp, and the provider that issues its tokens.
@@ -882,6 +907,7 @@ fn handle(cfg: &'static Config, mut r: Request) {
                 "ntfy_prefix": saved.get("ntfy_prefix").map(String::as_str).unwrap_or(""),
                 "version": env!("CARGO_PKG_VERSION"), "states": store::STATES, "priorities": store::PRIORITIES,
                 "agents": agent_logins(cfg), "photos": store::photos(&c).unwrap_or_default(), "money": store::my_money(&c, &who.login),
+                "connector": connector(cfg), "doc": doc_link(cfg, &header(&r, "Remote-Groups")),
             }))
         }
         (Method::Post, ["api", "me"]) => store::set_prefs(&c, &who, &body),
@@ -1093,7 +1119,7 @@ mod tests {
         let f = dir.join("config.json");
         let cfg = serde_json::json!({"trusted_proxies": ["127.0.0.1"], "require_groups": ["members"], "admin_groups": ["admins"],
             "public_url": "https://plan.example.org/", "oidc_issuer": "https://auth.example.org/", "oidc_client_id": "cairn-plan-mcp",
-            "search_origins": ["https://doc.example.org"]});
+            "search_origins": ["https://doc.example.org"], "doc_url": "https://doc.example.org", "doc_groups": ["readers"]});
         std::fs::write(&f, cfg.to_string()).unwrap();
         super::Config::load(f.to_str().unwrap())
     }
@@ -1105,6 +1131,12 @@ mod tests {
         assert_eq!(m["resource"], "https://plan.example.org/mcp");
         assert_eq!(m["authorization_servers"][0], "https://auth.example.org");
         assert_eq!(super::resource_metadata_url(&cfg), "https://plan.example.org/.well-known/oauth-protected-resource/mcp");
+        assert_eq!(cfg.doc_url, "https://doc.example.org");
+        assert_eq!(super::doc_link(&cfg, "members, readers"), "https://doc.example.org");
+        assert_eq!(super::doc_link(&cfg, "members"), "");
+        let c = super::connector(&cfg);
+        assert_eq!((c["url"].as_str(), c["client_id"].as_str()), (Some("https://plan.example.org/mcp"), Some("cairn-plan-mcp")));
+        assert_eq!(c.as_object().unwrap().len(), 2, "the connector never carries a secret");
         let info = |aud: serde_json::Value, groups: &[&str]| {
             serde_json::json!({"aud": aud, "preferred_username": "Alice", "groups": groups, "name": "Alice B", "email": "j@example.org"})
         };

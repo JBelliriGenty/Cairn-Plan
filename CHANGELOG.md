@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.41.0 (2026-11-30)
+
+- Ticket page: « ← Previous » and « Next → » with the position (« 3 / 12 »)
+  step through the list the ticket was opened from: a project as list or
+  board (same search, filters and order), « For me » or a search. A ticket
+  opened by its address steps through the open tickets of its project.
+  Keys ← → (or k j) do the same, never while typing in a field.
+- Approve, « Cancel the ticket » (new, next to Approve on a proposal) and the
+  answers « Done, close it » / « Answered: carry on » open the next ticket of
+  the same list. The ticket leaves the list when the list does not show its
+  new state (a list of proposals loses the approved ticket). At the end of
+  the list the page goes back to it.
+
+## 0.40.0 (2026-11-29)
+
+- New keys `doc_url` and `doc_groups`: a « Documentation » link at the bottom
+  of the menu opens the documentation site (Cairn Doc) in a new tab, for the
+  people in `doc_groups` (everyone when empty). `GET /api/me` gives it as
+  `doc` (empty: no link).
+
+## 0.39.1 (2026-11-29)
+
+- Agent: the sweep queues open work first. Requests of the merge bot
+  (écarts, conflict) and answered tickets of every project go before the
+  approved tickets nobody took yet. The rework of SHOP-82 waited behind new
+  tickets of the same role, and SHOP-94 and SHOP-102 waited for it.
+
+## 0.39.0 (2026-11-29)
+
+- Members page: a card « Connect your Claude » gives what a member types in
+  claude.ai to add Plan as a custom connector: the `/mcp` address and the
+  OAuth client ID, each with a Copy button. `GET /api/me` returns them as
+  `connector` (null without `oidc_issuer`). The client secret never reaches
+  the page: an administrator gives it.
+
 ## 0.38.0 (2026-11-27)
 
 - Agents page: the line of a run that used several models names them all,

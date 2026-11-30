@@ -351,7 +351,8 @@ def settled(ticket):
 
 # « fais-le après SHOP-80 et SHOP-81 », « after BLOG-12 », « once … », « until … »: the ids of the rest of the
 # sentence; « quand » / « when » only in a sentence that speaks of a merge (« commence quand SHOP-82 est fusionné »)
-AFTER = re.compile(r"(?i)\b(?:après|apres|after|once|until|jusqu'à)\b([^.\n]*)")
+# « d'après SHOP-75 » (according to) is no wait: no apostrophe or letter just before the word
+AFTER = re.compile(r"(?i)(?<![\w'’])(?:après|apres|after|once|until|jusqu'à)\b([^.\n]*)")
 WHEN = re.compile(r"(?i)\b(?:quand|when)\b([^.\n]*)")
 MERGE = re.compile(r"(?i)fusion|merge")
 
@@ -1142,7 +1143,10 @@ def sweep(conf):
     cap was reached): approved tickets nobody is assigned to, and waiting
     tickets whose last comment is from whoever approved them, and tickets a
     restart left "in progress" on a role's account. A ticket assigned to
-    someone else is theirs and is left alone."""
+    someone else is theirs and is left alone.
+    Open work goes first: approved tickets are queued last, after the reworks
+    and answers of every project (2026-11-28: SHOP-82 waited behind new tickets)."""
+    fresh = []
     today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()  # Cairn Plan wakes on the UTC day
     for project in sorted(conf["repos"]):
         team = conf.get("teams", {}).get(project)
@@ -1166,7 +1170,7 @@ def sweep(conf):
             for t in mcp(conf, "list_tickets", project=project)["tickets"]:
                 # a ticket that sleeps until a later day is left: Cairn Plan calls when it wakes
                 if not t.get("assignee") and t.get("agent") != ROUTINE and not t.get("wake_date", "") > today:
-                    JOBS.put({"event": "ticket.approved", "ticket": t["id"]})
+                    fresh.append({"event": "ticket.approved", "ticket": t["id"]})
             # closed tickets the merge bot sends back (écarts, conflict): only those changed lately (a comment bumps "updated")
             for t in mcp(conf, "list_tickets", project=project, state="done")["tickets"]:
                 if t.get("updated", 0) < time.time() - REWORK_DAYS * 86400 or t.get("agent") == ROUTINE:
@@ -1201,6 +1205,8 @@ def sweep(conf):
                         log(f"{t['id']}: merge check: {e!r}")
         except Exception as e:  # Cairn Plan not up yet, a project the account is not a member of
             log(f"sweep {project}: {e!r}")
+    for job in fresh:
+        JOBS.put(job)
 
 
 def limited_again(conf, team, full):
@@ -1245,6 +1251,13 @@ def woken_file(conf, change=None):
             json.dump(woken, f)
         os.replace(path + ".tmp", path)
     return woken
+
+
+def forget_queued(conf):
+    """A restart empties JOBS: a request of the merge bot that was queued or running stays marked and the sweep
+    never queues it again (SHOP-82, SHOP-114 on 2026-11-27). At start nothing is queued: drop these marks. A finished
+    request needs none (the agent's comment is then last); the count of failed tries (":failed") is kept."""
+    woken_file(conf, lambda w: [w.pop(k) for k in [k for k in w if ":rework:" in k and not k.endswith(":failed")]])
 
 
 def mark_once(conf, mark):
@@ -1393,6 +1406,7 @@ def main():
              for p, t in sorted(conf["teams"].items())]
     log(f"cairn-plan-agent listening on {conf['listen']}, projects: {', '.join(sorted(conf['repos']))}"
         + "".join("; " + c for c in crews))
+    forget_queued(conf)
     sweep(conf)
     while True:  # one ticket at a time
         try:

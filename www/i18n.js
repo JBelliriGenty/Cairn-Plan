@@ -62,6 +62,10 @@ const DICT = {
       "Validé : seul un responsable du projet peut en modifier le titre et la description.",
     "What is needed, for whom, and how we will know it is done.": "Le besoin, pour qui, et à quoi on verra que c'est réussi.",
     "Nobody": "Personne", "Save": "Enregistrer", "Saved": "Enregistré", "Approve": "Valider",
+    // stepping through the list a ticket was opened from
+    "Tickets of the list": "Tickets de la liste", "← Previous": "← Précédent", "Next →": "Suivant →",
+    "{id} (key {keys})": "{id} (touche {keys})", "End of the list": "Fin de la liste", "Cancel the ticket": "Annuler le ticket",
+    "Approve or cancel: the next ticket of the list opens.": "Valider ou annuler : le ticket suivant de la liste s'ouvre.",
     "Links": "Liens", "No link yet.": "Aucun lien pour l'instant.", "Address (https://…)": "Adresse (https://…)", "Label": "Libellé",
     "Add the link": "Ajouter le lien",
     "Comments": "Commentaires", "No comment yet.": "Aucun commentaire pour l'instant.", "Write a comment": "Écrire un commentaire", "Send": "Envoyer",
@@ -205,7 +209,12 @@ const DICT = {
     "Done: nothing more to do. Carry on: you approve what the ticket says comes next, with your answer.":
       "Fait : plus rien à faire. Continuer : vous validez la suite annoncée dans le ticket, avec votre réponse.",
     "Done: nothing more to do.": "Fait : plus rien à faire.",
-    "Copy": "Copier", "This diagram could not be drawn. Source shown instead.": "Ce schéma n'a pas pu être dessiné. Source affichée à la place.", "Copied": "Copié", "Selected: copy it with Ctrl+C.": "Sélectionné : copiez avec Ctrl+C.",
+    "Copy": "Copier", "Connect your Claude": "Brancher son Claude",
+    "In claude.ai: Settings, Connectors, Add a custom connector. Your Claude then sees your projects, at most as a contributor.":
+      "Dans claude.ai : Réglages, Connecteurs, Ajouter un connecteur personnalisé. Votre Claude voit alors vos projets, au plus comme contributeur.",
+    "OAuth client ID": "ID du client OAuth",
+    "The address ends with /mcp. Ask an administrator for the client secret, then sign in.":
+      "L'adresse finit par /mcp. Demandez le secret du client à un administrateur, puis connectez-vous.", "This diagram could not be drawn. Source shown instead.": "Ce schéma n'a pas pu être dessiné. Source affichée à la place.", "Copied": "Copié", "Selected: copy it with Ctrl+C.": "Sélectionné : copiez avec Ctrl+C.",
     // time page
     "7 days": "7 jours", "30 days": "30 jours", "90 days": "90 jours", "All": "Tout", "Period": "Période", "View": "Vue",
     "Summary": "Synthèse", "Timesheet": "Relevé", "Journal": "Journal",

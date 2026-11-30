@@ -18,6 +18,7 @@ with open(work + "/keys", "w") as f:
 with open(work + "/config.json", "w") as f:
     json.dump({"listen": "127.0.0.1:%d" % APP, "trusted_proxies": ["127.0.0.1"], "admin_groups": ["admins"],
                "db": work + "/plan.db", "lang": "en", "mcp_keys_file": work + "/keys",
+               "public_url": "https://plan.example.org", "oidc_issuer": "https://auth.example.org", "oidc_client_id": "plan-mcp", "doc_url": "https://doc.example.org",
                # the team page: two members, the queue of worker is the tickets of bob
                "team": {"groups": [{"id": "core", "title": "Core team"}],
                         "members": [{"id": "worker", "name": "Worker", "group": "core", "look": "hardhat", "hue": "#e0803a",
@@ -118,12 +119,14 @@ try:
         ("#/n", ["Notifications", "Mark all as read", "Draw the plan", "earlier notices"]),
         ("#/p/DEMO", ["Draw the plan", "Paint the fence", "Create and approve"]),
         ("#/t/DEMO-1", ["bob asks you", "Which colour for the roof?", "<svg", "Send the answer", "Edit the description", "Wake up"]),
-        ("#/t/DEMO-2", ["bob asks you", "I need it.", "Done, close it"]),
+        # opened by its address: the open tickets of its project, newest first
+        ("#/t/DEMO-2", ["bob asks you", "I need it.", "Done, close it", "2 / 3 · ", "Previous", "Next"]),
+        ("#/t/DEMO-3", ["1 / 3 · ", "Cancel the ticket", "the next ticket of the list opens"]),
         ("#/m", ["Waiting for your answer", "Give the key of the shed", "Draw the plan"]),
         ("#/p/DEMO/time", ["Time", "1"]),
-        ("#/p/DEMO/members", ["Members of Demo project", "bob", "Export"]),
+        ("#/p/DEMO/members", ["Members of Demo project", "bob", "Export", "Connect your Claude", "https://plan.example.org/mcp", "plan-mcp"]),
         ("#/a", ["Agents", "1 agent at work", "Paint the roof", "Sweep the shed", "conforme", "The team", "ouvrier", "controleur", "an hour over 30 days"]),
-        ("#/u", ["My hourly rate"]),
+        ("#/u", ["My hourly rate", "https://doc.example.org"]),
         ("#/s", ["Settings", "Currencies", "Value of one dollar", "Price of a million tokens"]),
         ("#/q", ["Search", "Type two characters or more."]),
         ("#/agent", ["Agent", "No agent is set"]),

@@ -22,6 +22,8 @@ else in one SQLite file.
 |---|---|---|
 | `listen` | `127.0.0.1:9094` | Address and port, plain HTTP. TLS is the proxy's job. |
 | `search_origins` | `[]` | Pages of other sites (`https://host`, no path) that may read `GET /api/search` with the session of the person. The answer then carries `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials`. Nothing else is opened: no preflight is answered, so no other method or route can be called from those sites. Cairn Doc uses it to show the tickets of a doc. |
+| `doc_url` | empty | Address of a documentation site (for example Cairn Doc). The menu then shows a « Documentation » link to it, opened in a new tab. |
+| `doc_groups` | `[]` | If not empty, only people in one of these groups (header `Remote-Groups`) see the « Documentation » link. Use the groups the documentation site lets in. |
 | `trusted_proxies` | none, required | IP addresses of the reverse proxies whose identity headers are believed. A request from any other address is refused (403), whatever its headers. |
 | `require_groups` | `[]` | If not empty, only people in one of these groups get in. |
 | `admin_groups` | `[]` | People in one of these groups are administrators: they create projects and are owners of every project. |

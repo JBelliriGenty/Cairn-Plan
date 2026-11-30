@@ -188,7 +188,7 @@ fn valid_date(s: &str) -> bool {
         && (1..=31).contains(&s[8..10].parse::<u8>().unwrap_or(0))
 }
 
-fn valid_url(s: &str) -> bool {
+pub fn valid_url(s: &str) -> bool {
     (s.starts_with("https://") || s.starts_with("http://"))
         && s.len() <= 2000
         && !s.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '<' || c == '>')
@@ -2536,7 +2536,7 @@ mod tests {
 
         assert!(save_settings(&c, &jane, &json!({"agent_hook_url": "ftp://x"})).is_err());
         assert!(save_settings(&c, &jane, &json!({"agent_hook_secret": "short"})).is_err());
-        save_settings(&c, &jane, &json!({"agent_hook_url": "http://127.0.0.1:9095/hook", "agent_hook_secret": "0123456789abcdef"})).unwrap();
+        save_settings(&c, &jane, &json!({"agent_hook_url": "http://127.0.0.1:9095/hook", "agent_hook_secret": "0123456789abcdef"})).unwrap();   // pragma: allowlist secret
         assert_eq!(settings(&c)["agent_hook_url"], "http://127.0.0.1:9095/hook");
     }
 
