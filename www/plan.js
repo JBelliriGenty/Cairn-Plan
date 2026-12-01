@@ -145,12 +145,15 @@ function draft(box, key) {
 // The version of the server that sent this script (the first answer), and
 // whether the server has been deployed since: the next move reloads the page.
 let BUILT = null, OUTDATED = false;
+const versionOf = r => {
+  const v = r.headers.get("X-Plan-Version");
+  if (v) { BUILT = BUILT || v; if (v !== BUILT) OUTDATED = true; }
+};
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? { redirect: "manual" } : {
     redirect: "manual", method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
-  const v = r.headers.get("X-Plan-Version");
-  if (v) { BUILT = BUILT || v; if (v !== BUILT) OUTDATED = true; }
+  versionOf(r);
   if (!signedIn(r)) throw new Error(t(ENDED));
   const j = await r.json().catch(() => ({ error: "request failed" }));
   if (!r.ok) throw new Error(t(j.error || "request failed"));
@@ -161,6 +164,7 @@ async function api(path, body) {
 async function upload(path, file) {
   if (file.size > ME.max_file_mb * 1048576) throw new Error(t("file too large"));
   const r = await fetch(path, { redirect: "manual", method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+  versionOf(r);
   if (!signedIn(r)) throw new Error(t(ENDED));
   const j = await r.json().catch(() => ({ error: "request failed" }));
   if (!r.ok) throw new Error(t(j.error || "request failed"));
@@ -177,9 +181,15 @@ function toast(msg) {
 }
 
 // Wraps a handler: stops the form, shows a refusal instead of failing silently.
-const act = fn => async ev => {
-  if (ev) ev.preventDefault();
-  try { await fn(ev); } catch (e) { toast(e.message); }
+// One run at a time: a second click or Ctrl+Enter before the answer sends nothing twice.
+const act = fn => {
+  let busy = false;
+  return async ev => {
+    if (ev) ev.preventDefault();
+    if (busy) return;
+    busy = true;
+    try { await fn(ev); } catch (e) { toast(e.message); } finally { busy = false; }
+  };
 };
 
 const STATE = { backlog: "Proposed", todo: "To do", in_progress: "In progress", waiting: "Waiting", done: "Done", cancelled: "Cancelled" };
@@ -441,6 +451,10 @@ async function project(key) {
     tickets.replaceChildren(VIEW === "board" ? board(found) : table(shown));
   }
 
+  const finder = el("input", { type: "search", value: FILTERS.q, placeholder: t("Search a ticket"), "aria-label": t("Search a ticket"),
+    oninput: ev => { FILTERS.q = ev.target.value; draw(); } });
+  const reach = c => () => { c.scrollIntoView({ block: "center" }); c.focus(); };
+  KEYS = [[["/"], "Search a ticket", reach(finder)], canEdit && [["n"], "New ticket", reach(title)]].filter(Boolean);
   show(
     el("div", { class: "top" },
       el("div", {}, el("h1", {}, p.name), el("p", { class: "meta" }, [p.space, p.key, t(ROLE[p.role]), p.description].filter(Boolean).join(" · "))),
@@ -449,8 +463,7 @@ async function project(key) {
         el("a", { class: "button", href: "#/p/" + p.key + "/members" }, tp(p.members.length, "{n} member", "{n} members")))),
     el("div", { class: "row toolbar" },
       el("span", { class: "toggle" }, viewButton("list", "List"), viewButton("board", "Board")),
-      el("input", { type: "search", value: FILTERS.q, placeholder: t("Search a ticket"), "aria-label": t("Search a ticket"),
-        oninput: ev => { FILTERS.q = ev.target.value; draw(); } }),
+      finder,
       stateFilter,
       select(["*", "", ...p.members.map(m => m.login)], FILTERS.assignee, v => v === "*" ? t("Everyone") : v || t("Unassigned"),
         { "aria-label": t("Assignee"), onchange: ev => { FILTERS.assignee = ev.target.value; draw(); } }),
@@ -664,14 +677,34 @@ function trailOf(id, p) {
   return { ids: p.tickets.filter(k => k.state === s).map(k => k.id), from: "#/p/" + p.key,
     label: p.name + " · " + t(STATE[s] || s), states: [s] };
 }
-// What ← → (or k j) do on a ticket page; null elsewhere.
-let NAV = null;
+// The keys of the page in front: [[keys, label, run]]; null when it has none.
+// Never while typing nor in a dialog. "?" lists them; Ctrl+Enter sends a text.
+let KEYS = null;
+const KEY_NAMES = { ArrowLeft: "←", ArrowRight: "→" };
+function keysHelp() {
+  if (!KEYS || document.querySelector("dialog.keys")) return;
+  const rows = [...KEYS, [["?"], "Show these keys"], [["Ctrl+Enter"], "Send the text being typed"]];
+  const box = el("dialog", { class: "keys", onclose: () => box.remove() },
+    el("h2", {}, t("Keyboard shortcuts")),
+    el("dl", {}, rows.flatMap(([k, label]) => [el("dt", {}, k.map(x => el("kbd", {}, KEY_NAMES[x] || x))), el("dd", {}, t(label))])),
+    el("div", { class: "row" }, el("button", { type: "button", onclick: () => box.close() }, t("Close"))));
+  document.body.append(box);
+  box.showModal();
+}
 addEventListener("keydown", ev => {
-  if (!NAV || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.isComposing || ev.repeat) return;
-  // never while typing, nor in a framing dialog
+  if (ev.isComposing || ev.repeat) return;
+  // a comment, an answer, a description: Ctrl+Enter sends it like its button
+  if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && ev.target.matches && ev.target.matches("textarea")) {
+    const send = ev.target.form ? () => ev.target.form.requestSubmit() : ev.target.send;
+    if (send) { ev.preventDefault(); send(); }
+    return;
+  }
+  if (!KEYS || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.shiftKey && ev.key.startsWith("Arrow"))) return;
   if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable], dialog")) return;
-  const go = { ArrowLeft: NAV.prev, k: NAV.prev, ArrowRight: NAV.next, j: NAV.next }[ev.key];
-  if (go) { ev.preventDefault(); go(); }
+  if (document.querySelector("dialog[open]")) return;   // focus may fall on the body behind it
+  if (ev.key === "?") { ev.preventDefault(); return keysHelp(); }
+  const hit = KEYS.find(([k]) => k.includes(ev.key));
+  if (hit) { ev.preventDefault(); hit[2](); }
 });
 
 /* ---------- ticket ---------- */
@@ -716,13 +749,13 @@ async function ticket(id) {
   f.milestone.setAttribute("list", "milestones");   // "list" is read-only as a property
   const tr = trailOf(id, p), at = tr.ids.indexOf(id);
   const to = n => tr.ids[n] && (location.hash = "#/t/" + tr.ids[n]);
-  NAV = { prev: () => to(at - 1), next: () => to(at + 1) };
   const step = (n, label, keys) => tr.ids[n]
     ? el("a", { class: "button", href: "#/t/" + tr.ids[n], title: t("{id} (key {keys})", { id: tr.ids[n], keys }) }, t(label))
     : el("span", { class: "button off", "aria-disabled": "true" }, t(label));
   const trailBar = el("nav", { class: "trail", "aria-label": t("Tickets of the list") },
     step(at - 1, "← Previous", "← k"),
-    el("span", { class: "label" }, (at + 1) + " / " + tr.ids.length + " · ", el("a", { href: tr.from }, t(tr.label))),
+    el("span", { class: "label" }, (at + 1) + " / " + tr.ids.length + " · ", el("a", { href: tr.from }, t(tr.label)), " · ",
+      el("button", { type: "button", class: "quiet", onclick: keysHelp, title: t("Keyboard shortcuts") }, t("Keys (?)"))),
     step(at + 1, "Next →", "→ j"));
   // Approved, cancelled or answered: on to the next ticket of the same list.
   // It leaves the list when the list does not show its new state.
@@ -735,6 +768,7 @@ async function ticket(id) {
   const onward = state => {
     const next = tr.ids[at + 1];
     leave(state);
+    if (state) toast(id + " → " + t(STATE[state] || state));   // a key pressed by mistake is seen
     if (next) location.hash = "#/t/" + next;
     else { toast(t("End of the list")); location.hash = tr.from; }
   };
@@ -787,6 +821,25 @@ async function ticket(id) {
     if (state) { await api(path, { state }); return onward(state); }
     await route();   // the ticket and the count of the menu
   });
+  answer.send = reply("");   // Ctrl+Enter in the answer: only send it
+  const focus = c => () => { c.scrollIntoView({ block: "center" }); c.focus(); };
+  const member = p.members.some(m => m.login === ME.login);
+  // a key that starts an agent (approve, answer) asks first: Enter confirms, Esc gives up
+  const sure = (label, run) => () => { if (confirm(id + " · " + t(label) + " ?")) run(); };
+  KEYS = [
+    [["ArrowLeft", "k"], "Previous ticket", () => to(at - 1)],
+    [["ArrowRight", "j"], "Next ticket", () => to(at + 1)],
+    [["u"], "Back to the list", () => { location.hash = tr.from; }],
+    owner && tk.state === "backlog" && [["v"], "Approve", sure("Approve", act(() => save({ state: "todo" }, true)))],
+    owner && tk.state === "backlog" && [["x"], "Cancel the ticket", sure("Cancel the ticket", act(() => save({ state: "cancelled" }, true)))],
+    asked && owner && [["v"], "Answered: carry on", sure("Answered: carry on", reply("todo"))],
+    asked && [["d"], "Done, close it", sure("Done, close it", reply("done"))],
+    (asked || waits) && [["r"], "Write the answer", focus(answer)],
+    [["c"], "Write a comment", focus(words)],
+    !frozen && [["e"], "Edit the description", () => { descView.hidden = true; descField.hidden = false; focus(f.description)(); }],
+    canEdit && [["s"], "Change the state", focus(f.state)],
+    canEdit && member && tk.assignee !== ME.login && [["m"], "Assign it to me", act(async () => { await api(path, { assignee: ME.login }); await ticket(id); toast(t("Saved")); })],
+  ].filter(Boolean);
   show(
     trailBar,
     el("div", { class: "top" },
@@ -911,6 +964,7 @@ async function bell() {
   let n;
   try {
     const r = await fetch("api/notifications", { redirect: "manual" });
+    versionOf(r);
     if (!signedIn(r) || !r.ok) return;
     n = await r.json();
   } catch (e) { return; }
@@ -943,10 +997,13 @@ async function follow() {
   let d;
   try {
     const r = await fetch(l.path, { redirect: "manual" });   // like bell(): a lost session must not reload the page
+    versionOf(r);
     if (!signedIn(r) || !r.ok) return;
     d = await r.json();
   } catch (e) { return; }
   const busy = $("#view").contains(document.activeElement) && document.activeElement.matches("input, textarea, select");
+  // a new version while nobody types: the tab left open takes it at once
+  if (OUTDATED && LIVE === l && l.hash === location.hash && !busy && fields() === l.form) return location.reload();
   if (LIVE !== l || l.hash !== location.hash || sign(d) === l.sig || busy || fields() !== l.form) return;
   const y = scrollY;
   await route();
@@ -1564,7 +1621,7 @@ async function agentsPage() {
 async function route() {
   const h = location.hash.replace(/^#\/?/, "").split("/");
   LIVE = null;
-  NAV = null;
+  KEYS = null;
   // a ticket reached from any other page (notices, home) follows its project; a list page sets its own
   if (h[0] !== "t") { TRAIL = null; keepTrail(); }
   try {

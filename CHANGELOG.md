@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.43.0 — 2026-12-01
+
+- Keys on a ticket: ← → (k j) previous and next, u back to the list,
+  v approve (a proposal) or answer « carry on » (a question to you), x cancel
+  a proposal, d « done, close it », r write the answer, c write a comment,
+  e edit the description, s change the state, m assign it to me. On a
+  project: / search, n new ticket. « ? » or the « Keys (?) » button lists the
+  keys of the page. Never while typing.
+- Ctrl+Enter in a text sends it like its button (comment, answer,
+  description, new ticket).
+- Approved, cancelled or answered: a notice names the ticket and its new state.
+- The notices, the follow-up of the page and the uploads read
+  `X-Plan-Version` too. A tab left open on a ticket or a project reloads by
+  itself once a new version is deployed, if nobody is typing.
+
 ## 0.42.0 (2026-11-30)
 
 - Every answer carries `X-Plan-Version`. When it changes (a deployment), an

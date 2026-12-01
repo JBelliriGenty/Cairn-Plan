@@ -171,6 +171,14 @@ dialog.cropper { width: min(340px, calc(100vw - 32px)); padding: 20px; border: 1
   background: var(--panel); color: var(--fg); }
 dialog.cropper::backdrop { background: rgb(0 0 0 / .5); }
 .cropper h2 { margin-top: 0; }
+dialog.keys { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-sheet);
+  background: var(--panel); color: var(--fg); }
+dialog.keys::backdrop { background: rgb(0 0 0 / .5); }
+dialog.keys h2 { margin-top: 0; }
+dialog.keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+dialog.keys dt { display: flex; gap: 4px; }
+dialog.keys dd { margin: 0; }
+kbd { font: inherit; font-size: .85em; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; }
 .cropper .inline input { flex: 1; }
 .cropper .row { margin: 16px 0 0; }
 .frame { position: relative; width: 256px; max-width: 100%; aspect-ratio: 1; margin: 14px auto; overflow: hidden; border-radius: 8px; }

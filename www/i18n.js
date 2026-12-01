@@ -66,6 +66,11 @@ const DICT = {
     "Tickets of the list": "Tickets de la liste", "← Previous": "← Précédent", "Next →": "Suivant →",
     "{id} (key {keys})": "{id} (touche {keys})", "End of the list": "Fin de la liste", "Cancel the ticket": "Annuler le ticket",
     "Approve or cancel: the next ticket of the list opens.": "Valider ou annuler : le ticket suivant de la liste s'ouvre.",
+    // keys
+    "Keyboard shortcuts": "Raccourcis clavier", "Keys (?)": "Touches (?)", "Show these keys": "Montrer ces touches",
+    "Send the text being typed": "Envoyer le texte en cours", "Previous ticket": "Ticket précédent", "Next ticket": "Ticket suivant",
+    "Back to the list": "Retour à la liste", "Write the answer": "Écrire la réponse", "Change the state": "Changer l'état",
+    "Assign it to me": "Me l'assigner",
     "Links": "Liens", "No link yet.": "Aucun lien pour l'instant.", "Address (https://…)": "Adresse (https://…)", "Label": "Libellé",
     "Add the link": "Ajouter le lien",
     "Comments": "Commentaires", "No comment yet.": "Aucun commentaire pour l'instant.", "Write a comment": "Écrire un commentaire", "Send": "Envoyer",
