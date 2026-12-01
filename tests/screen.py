@@ -117,7 +117,7 @@ try:
         ("#/", ["Demo project"]),
         # before the tickets: opening a ticket reads its notices
         ("#/n", ["Notifications", "Mark all as read", "Draw the plan", "earlier notices"]),
-        ("#/p/DEMO", ["Draw the plan", "Paint the fence", "Create and approve"]),
+        ("#/p/DEMO", ["Draw the plan", "Paint the fence", "Create and approve", "Approve proposals (a)"]),
         ("#/t/DEMO-1", ["bob asks you", "Which colour for the roof?", "<svg", "Send the answer", "Edit the description", "Wake up"]),
         # opened by its address: the tickets of its project in its state (its column), newest first
         ("#/t/DEMO-2", ["bob asks you", "I need it.", "Done, close it", "1 / 2 · ", "Demo project · Waiting", "Previous", "Next"]),

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.44.0 — 2026-12-01
+
+- Approve several proposals at once: on a project, an owner presses « a » or
+  the « Approve proposals (a) » button. A window lists the proposals shown,
+  all ticked; one button approves the ticked ones. The first refusal stops the
+  run and the notice says which ticket.
+
 ## 0.43.0 — 2026-12-01
 
 - Keys on a ticket: ← → (k j) previous and next, u back to the list,

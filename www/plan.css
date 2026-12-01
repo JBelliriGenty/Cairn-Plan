@@ -175,6 +175,12 @@ dialog.keys { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px 
   background: var(--panel); color: var(--fg); }
 dialog.keys::backdrop { background: rgb(0 0 0 / .5); }
 dialog.keys h2 { margin-top: 0; }
+dialog.bulk { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-sheet);
+  background: var(--panel); color: var(--fg); }
+dialog.bulk::backdrop { background: rgb(0 0 0 / .5); }
+dialog.bulk h2 { margin-top: 0; }
+dialog.bulk form { display: grid; gap: 8px; max-height: 70vh; overflow: auto; }
+dialog.bulk label { display: flex; gap: 8px; align-items: baseline; }
 dialog.keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
 dialog.keys dt { display: flex; gap: 4px; }
 dialog.keys dd { margin: 0; }

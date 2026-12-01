@@ -454,7 +454,48 @@ async function project(key) {
   const finder = el("input", { type: "search", value: FILTERS.q, placeholder: t("Search a ticket"), "aria-label": t("Search a ticket"),
     oninput: ev => { FILTERS.q = ev.target.value; draw(); } });
   const reach = c => () => { c.scrollIntoView({ block: "center" }); c.focus(); };
-  KEYS = [[["/"], "Search a ticket", reach(finder)], canEdit && [["n"], "New ticket", reach(title)]].filter(Boolean);
+  // An owner approves several proposals at once: those shown, all ticked to
+  // start with. One request per ticket (the server checks each); the first
+  // refusal stops the run and says which ticket.
+  const approveMany = () => {
+    const ks = order.filter(k => k.state === "backlog");
+    if (!ks.length) return toast(t("No proposal shown."));
+    const boxes = ks.map(k => el("input", { type: "checkbox", checked: true, value: k.id }));
+    const go = el("button", { class: "approve" });
+    const tally = () => {
+      const n = boxes.filter(b => b.checked).length;
+      go.textContent = tp(n, "Approve {n} ticket", "Approve {n} tickets");
+      go.disabled = !n;
+    };
+    // closed while sending (Esc, Cancel): the tickets not sent yet stay proposals
+    let open = true;
+    const box = el("dialog", { class: "bulk", onclose: () => { open = false; box.remove(); } },
+      // Enter on a box would send the form: only the button approves
+      el("form", { onchange: tally, onkeydown: ev => { if (ev.key === "Enter" && ev.target.type === "checkbox") ev.preventDefault(); },
+        onsubmit: act(async () => {
+        const ids = boxes.filter(b => b.checked).map(b => b.value);
+        let done = 0, refused = "";
+        for (const id of ids) {
+          if (!open) break;
+          try { await api("api/tickets/" + encodeURIComponent(id), { state: "todo" }); done++; }
+          catch (e) { refused = id + " · " + e.message; break; }
+        }
+        box.close();
+        toast([tp(done, "{n} ticket approved", "{n} tickets approved"), refused].filter(Boolean).join(" — "));
+        if (location.hash === "#/p/" + key) await project(key);
+      }) },
+        el("h2", {}, t("Approve proposals")),
+        el("p", { class: "meta" }, t("Each approved ticket goes to its agent at once.")),
+        ks.map((k, i) => el("label", {}, boxes[i], el("span", {}, el("strong", {}, k.id), " " + k.title))),
+        el("div", { class: "row" }, go, el("button", { type: "button", onclick: () => box.close() }, t("Cancel")))));
+    tally();
+    document.body.append(box);
+    box.showModal();
+    boxes[0].focus();   // Enter approves nothing here: Tab to the button first
+  };
+  const proposed = isOwner(p.role) && p.tickets.some(k => k.state === "backlog");
+  KEYS = [[["/"], "Search a ticket", reach(finder)], canEdit && [["n"], "New ticket", reach(title)],
+    proposed && [["a"], "Approve proposals", approveMany]].filter(Boolean);
   show(
     el("div", { class: "top" },
       el("div", {}, el("h1", {}, p.name), el("p", { class: "meta" }, [p.space, p.key, t(ROLE[p.role]), p.description].filter(Boolean).join(" · "))),
@@ -471,7 +512,8 @@ async function project(key) {
         { "aria-label": t("Priority"), onchange: ev => { FILTERS.priority = ev.target.value; draw(); } }),
       stones.length > 0 && select(["*", "", ...stones], FILTERS.milestone, v => v === "*" ? t("All milestones") : v || t("No milestone"),
         { "aria-label": t("Milestone"), class: "wide-select", onchange: ev => { FILTERS.milestone = ev.target.value; draw(); } }),
-      count),
+      count,
+      proposed && el("button", { type: "button", class: "approve", onclick: approveMany }, t("Approve proposals") + " (a)")),
     tickets,
     hint,
     canEdit && el("form", { class: "card form", onsubmit: add("") },
