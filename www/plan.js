@@ -494,7 +494,23 @@ async function project(key) {
     boxes[0].focus();   // Enter approves nothing here: Tab to the button first
   };
   const proposed = isOwner(p.role) && p.tickets.some(k => k.state === "backlog");
-  KEYS = [[["/"], "Search a ticket", reach(finder)], canEdit && [["n"], "New ticket", reach(title)],
+  // j / k: the next or previous ticket of the page (board: column after
+  // column), as a focused link: Enter opens it.
+  const cards = () => [...tickets.querySelectorAll(VIEW === "board" ? "a.kcard" : "tbody td:first-child a")];
+  // the ticket reached is kept: a redraw (follow-up, drop, view) stays on it
+  const go = c => {
+    LAST = c.getAttribute("href").slice(4);   // "#/t/"
+    c.focus({ preventScroll: true });
+    c.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const step = d => () => {
+    const cs = cards();
+    if (!cs.length) return;
+    const i = cs.indexOf(document.activeElement);
+    go(cs[i < 0 ? (d > 0 ? 0 : cs.length - 1) : Math.min(cs.length - 1, Math.max(0, i + d))]);
+  };
+  KEYS = [[["j"], "Next ticket", step(1)], [["k"], "Previous ticket", step(-1)],
+    [["Enter"], "Open the ticket"], [["/"], "Search a ticket", reach(finder)], canEdit && [["n"], "New ticket", reach(title)],
     proposed && [["a"], "Approve proposals", approveMany]].filter(Boolean);
   show(
     el("div", { class: "top" },
@@ -527,6 +543,8 @@ async function project(key) {
         : "A new ticket starts as a proposal; a project owner approves it."))),
   );
   draw();
+  const back = cards().find(a => a.getAttribute("href") === "#/t/" + LAST);
+  if (back) go(back);
 }
 
 // What a member types in claude.ai to add Plan as a connector. The secret
@@ -722,6 +740,7 @@ function trailOf(id, p) {
 // The keys of the page in front: [[keys, label, run]]; null when it has none.
 // Never while typing nor in a dialog. "?" lists them; Ctrl+Enter sends a text.
 let KEYS = null;
+let LAST = null;   // the ticket last opened: back on its list, j / k go on from it
 const KEY_NAMES = { ArrowLeft: "←", ArrowRight: "→" };
 function keysHelp() {
   if (!KEYS || document.querySelector("dialog.keys")) return;
@@ -745,7 +764,7 @@ addEventListener("keydown", ev => {
   if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable], dialog")) return;
   if (document.querySelector("dialog[open]")) return;   // focus may fall on the body behind it
   if (ev.key === "?") { ev.preventDefault(); return keysHelp(); }
-  const hit = KEYS.find(([k]) => k.includes(ev.key));
+  const hit = KEYS.find(([k, , run]) => run && k.includes(ev.key));   // a row without run only names a native key
   if (hit) { ev.preventDefault(); hit[2](); }
 });
 
@@ -763,6 +782,7 @@ function describe(e) {
 }
 
 async function ticket(id) {
+  LAST = id;
   const path = "api/tickets/" + encodeURIComponent(id);
   const tk = live(path, await api(path));
   await api("api/notifications", { ticket: id });   // seen: its notices are read

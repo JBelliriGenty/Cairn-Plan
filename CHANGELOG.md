@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.45.0 — 2026-12-01
+
+- On a project, j and k focus the next or previous ticket (list rows, or the
+  board column after column); Enter opens it. Back on the project, the ticket
+  last opened has the focus: j and k go on from it.
+
 ## 0.44.0 — 2026-12-01
 
 - Approve several proposals at once: on a project, an owner presses « a » or
