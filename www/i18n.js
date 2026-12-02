@@ -69,6 +69,8 @@ const DICT = {
     // keys
     "Keyboard shortcuts": "Raccourcis clavier", "Keys (?)": "Touches (?)", "Show these keys": "Montrer ces touches",
     "Send the text being typed": "Envoyer le texte en cours", "Previous ticket": "Ticket précédent", "Next ticket": "Ticket suivant", "Open the ticket": "Ouvrir le ticket",
+    "Go to the projects": "Aller aux projets", "Go to For me": "Aller à « À moi »", "Go to the notifications": "Aller aux notifications",
+    "Go to the agents": "Aller aux agents", "Go to the search": "Aller à la recherche",
     "Back to the list": "Retour à la liste", "Write the answer": "Écrire la réponse", "Change the state": "Changer l'état",
     "Assign it to me": "Me l'assigner",
     "Approve proposals": "Valider des propositions", "No proposal shown.": "Aucune proposition affichée.",

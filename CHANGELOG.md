@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.46.0 — 2026-12-02
+
+- On every page, « g » then a letter goes to a page of the menu: g p the
+  projects, g m For me, g n the notifications, g a the agents, g s the search.
+  The letter counts for 1.5 s after « g », before the keys of the page. « ? » now works on every page and
+  lists these keys.
+
 ## 0.45.0 — 2026-12-01
 
 - On a project, j and k focus the next or previous ticket (list rows, or the

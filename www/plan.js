@@ -742,9 +742,14 @@ function trailOf(id, p) {
 let KEYS = null;
 let LAST = null;   // the ticket last opened: back on its list, j / k go on from it
 const KEY_NAMES = { ArrowLeft: "←", ArrowRight: "→" };
+// "g" then a letter, on every page: go to a page of the menu
+const GO = [["p", "#/", "Go to the projects"], ["m", "#/m", "Go to For me"], ["n", "#/n", "Go to the notifications"],
+  ["a", "#/a", "Go to the agents"], ["s", "#/q", "Go to the search"]];
+let gAt = 0;   // when "g" was pressed; the next letter counts for 1.5 s
 function keysHelp() {
-  if (!KEYS || document.querySelector("dialog.keys")) return;
-  const rows = [...KEYS, [["?"], "Show these keys"], [["Ctrl+Enter"], "Send the text being typed"]];
+  if (document.querySelector("dialog.keys")) return;
+  const rows = [...(KEYS || []), ...GO.map(([k, , label]) => [["g", k], label]),
+    [["?"], "Show these keys"], [["Ctrl+Enter"], "Send the text being typed"]];
   const box = el("dialog", { class: "keys", onclose: () => box.remove() },
     el("h2", {}, t("Keyboard shortcuts")),
     el("dl", {}, rows.flatMap(([k, label]) => [el("dt", {}, k.map(x => el("kbd", {}, KEY_NAMES[x] || x))), el("dd", {}, t(label))])),
@@ -760,11 +765,15 @@ addEventListener("keydown", ev => {
     if (send) { ev.preventDefault(); send(); }
     return;
   }
-  if (!KEYS || ev.ctrlKey || ev.metaKey || ev.altKey || (ev.shiftKey && ev.key.startsWith("Arrow"))) return;
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || (ev.shiftKey && ev.key.startsWith("Arrow"))) return;
   if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable], dialog")) return;
   if (document.querySelector("dialog[open]")) return;   // focus may fall on the body behind it
+  const go = Date.now() - gAt < 1500 && GO.find(([k]) => k === ev.key);
+  gAt = ev.key === "g" && !go ? Date.now() : 0;
+  if (go) { ev.preventDefault(); location.hash = go[1]; return; }
+  if (gAt) return ev.preventDefault();
   if (ev.key === "?") { ev.preventDefault(); return keysHelp(); }
-  const hit = KEYS.find(([k, , run]) => run && k.includes(ev.key));   // a row without run only names a native key
+  const hit = (KEYS || []).find(([k, , run]) => run && k.includes(ev.key));   // a row without run only names a native key
   if (hit) { ev.preventDefault(); hit[2](); }
 });
 
